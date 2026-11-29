@@ -129,13 +129,30 @@ def _wrap(text: str, limit: int = 42, max_lines: int = 2) -> str:
     return "\n".join(lines)
 
 
+def _cue_bounds(cue: Dict[str, Any]) -> "tuple[float, float]":
+    """cue 的起止秒数：起点先夹到 0，再保证最短 0.4s。
+
+    顺序很重要：先给负数起点算 end 的话，``-5 → -4.6`` 两个值都会被 ``_fmt``
+    夹成 0，写出一条 ``00:00:00,000 --> 00:00:00,000`` 的零时长 cue。
+    """
+    start = max(0.0, float(cue["start"]))
+    end = max(float(cue["end"]), start + 0.4)
+    return start, end
+
+
 def to_srt(cues: List[Dict[str, Any]]) -> str:
     out: List[str] = []
-    for i, c in enumerate(cues, start=1):
-        end = max(float(c["end"]), float(c["start"]) + 0.4)
-        out.append(str(i))
-        out.append(f"{_fmt(c['start'])} --> {_fmt(end)}")
-        out.append(_wrap(str(c.get("text", ""))))
+    n = 0
+    for c in cues:
+        text = _wrap(str(c.get("text", ""))).strip()
+        # 没有文字的 cue（纯静音 / 音乐段）没有意义，写进去反而让播放器闪空白。
+        if not text:
+            continue
+        n += 1
+        start, end = _cue_bounds(c)
+        out.append(str(n))
+        out.append(f"{_fmt(start)} --> {_fmt(end)}")
+        out.append(text)
         out.append("")
     return "\n".join(out)
 
@@ -143,8 +160,11 @@ def to_srt(cues: List[Dict[str, Any]]) -> str:
 def to_vtt(cues: List[Dict[str, Any]]) -> str:
     out: List[str] = ["WEBVTT", ""]
     for c in cues:
-        end = max(float(c["end"]), float(c["start"]) + 0.4)
-        out.append(f"{_fmt(c['start'], '.')} --> {_fmt(end, '.')}")
-        out.append(_wrap(str(c.get("text", ""))))
+        text = _wrap(str(c.get("text", ""))).strip()
+        if not text:
+            continue
+        start, end = _cue_bounds(c)
+        out.append(f"{_fmt(start, '.')} --> {_fmt(end, '.')}")
+        out.append(text)
         out.append("")
     return "\n".join(out)

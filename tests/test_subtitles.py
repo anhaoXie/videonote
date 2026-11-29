@@ -65,6 +65,44 @@ class TestToVtt:
         assert "00:00:00,000" not in vtt
 
 
+class TestEmptyCues:
+    """没有文字的 cue 不该出现在 SRT/VTT 里。
+
+    ASR 在纯静音 / 音乐段会给出空文本的分段；旧实现照样写一条空 cue，
+    播放器会闪一下空白，有的工具还会把这条当成坏字幕。
+    """
+
+    def test_empty_and_whitespace_text_are_skipped_in_srt(self):
+        srt = to_srt(
+            [
+                {"start": 0, "end": 1, "text": ""},
+                {"start": 1, "end": 2, "text": "  \n "},
+                {"start": 2, "end": 3, "text": "hello"},
+            ]
+        )
+        assert srt.count("-->") == 1
+        assert "hello" in srt
+        assert srt.startswith("1\n")  # 跳过之后编号仍从 1 连续开始
+
+    def test_empty_text_is_skipped_in_vtt(self):
+        vtt = to_vtt(
+            [
+                {"start": 0, "end": 1, "text": ""},
+                {"start": 1, "end": 2, "text": "hi"},
+            ]
+        )
+        assert vtt.count("-->") == 1
+        assert "hi" in vtt
+
+
+class TestNegativeStart:
+    def test_negative_start_is_clamped_before_min_duration(self):
+        # 回归：旧实现先用 -5 算 end（-4.6），两个值都被夹成 0，
+        # 产出一条零时长的 00:00:00,000 --> 00:00:00,000。
+        srt = to_srt([{"start": -5, "end": -5, "text": "x"}])
+        assert "00:00:00,000 --> 00:00:00,400" in srt
+
+
 class TestWrap:
     def test_chinese_text_loses_no_character(self):
         text = "这是一个很长的中文字幕句子，用来验证自动换行不会丢掉任何一个字。"
