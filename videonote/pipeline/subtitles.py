@@ -98,6 +98,31 @@ def _fmt(seconds: float, sep: str = ",") -> str:
     return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
 
 
+def _glue_marks(tokens: List[str]) -> List[str]:
+    """把附着在前一个字符上的组合记号粘回去，换行时不把字形拆开。
+
+    正则按码点切 token：ZWJ（\\u200d）连写的家族 emoji、带声调的 e + U+0301、
+    👍 + 肤色修饰符都会被拆成多个 token。只按长度断行，就会在家族 emoji
+    中间换行，甚至产出一行只有不可见 ZWJ 的「空行」。
+    """
+    import unicodedata
+
+    glued: List[str] = []
+    for tok in tokens:
+        attached = (
+            tok[0] == "\u200d"
+            or tok[0] in "\ufe0e\ufe0f"
+            or unicodedata.combining(tok[0]) != 0
+            or 0x1F3FB <= ord(tok[0]) <= 0x1F3FF
+        )
+        # 前一个 token 以 ZWJ 结尾时，后一个字符也是同一个字形的一部分。
+        if glued and (attached or glued[-1].endswith("\u200d")):
+            glued[-1] += tok
+        else:
+            glued.append(tok)
+    return glued
+
+
 def _wrap(text: str, limit: int = 42, max_lines: int = 2) -> str:
     """字幕换行：按目标行宽切分，**绝不丢字**（宁可 3 行也不能吃掉句子尾巴）。
 
@@ -115,7 +140,7 @@ def _wrap(text: str, limit: int = 42, max_lines: int = 2) -> str:
         # 目标每行长度：让总行数尽量等于 max_lines，但不超过 limit、不小于 12
         per = int(min(limit, max(12, math.ceil(len(raw) / max(1, max_lines)))))
         cur = ""
-        for tok in token_re.findall(raw):
+        for tok in _glue_marks(token_re.findall(raw)):
             if tok.isspace():
                 if cur:
                     cur += " " if not cur.endswith(" ") else ""

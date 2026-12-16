@@ -124,3 +124,28 @@ class TestWrap:
 
     def test_empty_text(self):
         assert _wrap("") == ""
+
+
+class TestWrapGraphemes:
+    """换行不能把「一个字形」拆开。
+
+    旧实现按码点切 token、按 len 断行：ZWJ 连写的家族 emoji 会被拆成 7 行，
+    其中几行只有一个不可见的 ZWJ；带声调的 e + U+0301、👍 + 肤色修饰符
+    也会被拆到两行，渲染成孤立的组合记号。
+    """
+
+    def test_zwj_emoji_is_not_split_across_lines(self):
+        family = "👨\u200d👩\u200d👧\u200d👦"
+        assert _wrap(family, limit=1) == family
+
+    def test_combining_marks_stay_with_their_base(self):
+        import unicodedata
+
+        text = "e\u0301" * 3
+        wrapped = _wrap(text, limit=1)
+        assert wrapped.replace("\n", "") == text
+        for line in wrapped.split("\n"):
+            assert not unicodedata.combining(line[0]), "一行不能以组合记号开头"
+
+    def test_skin_tone_modifier_stays_attached(self):
+        assert _wrap("👍🏽👍🏽", limit=1).split("\n") == ["👍🏽", "👍🏽"]
