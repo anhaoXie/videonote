@@ -5,7 +5,7 @@
 
 > **2026-12-17 复核：指标口径、运行边界与工程复盘**
 >
-> 完整复盘：<https://anhaoXie.github.io/blog/videonote-local-first/>
+> 完整复盘：<https://anhaoxie.com/blog/videonote-local-first/>
 >
 > - 按仓库同一调用路径复核 JFK **参考音频自评**：68 个目标音素中 `ok=60, weak=6, del=1, sub=1`。源码字段 `accuracy=(ok+weak)/total=97.1%`；严格 `strict_accuracy=ok/total=88.2%`。这是参考音频对齐自评，不是学习者发音评分准确率。
 > - README/HANDOFF 旧记录的「4.0 秒 / RTF 0.38」在这次同型号 CPU（i5-13420H、暖态）复核中未复现：多次推理 9.47–15.06 秒，RTF 0.88–1.40，冷加载另需约 13–51 秒；原测条件缺少原始日志。
